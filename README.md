@@ -1,36 +1,50 @@
 # Dam Odds
 
-How likely is Oregon State to make the College Football Playoff?
+How likely is Oregon State to make the College Football Playoff, and the NCAA basketball
+tournament?
 
+**Live site:** https://bnichols024.github.io/dam-odds/ (Football / Basketball switch at the top)
+
+## Basketball: the 2027 NCAA tournament
+The field grows to 76 teams in 2027. Dam Odds simulates the rest of the men's season thousands of
+times: every remaining game, every conference's standings and tournament (the Pac-12's Las Vegas
+bracket in full), then a selection model trained on every NET-era field (2019, 2021-2026) picks the
+at-large teams.
+
+- **Odds**: OSU's chance to make it, split into the Pac-12 auto bid and an at-large, odds by final
+  record, every game left, who to root for and who's in the way.
+- **Game Day**: each day's games ranked by how much they move OSU's odds, with live scores.
+- **The Bubble**: every contender's odds and the field "if the season ended today".
+- **Pac-12**: standings, tournament seed odds, Las Vegas odds and likely finals.
+- **What-If**: force results or a Pac-12 champion and re-simulate in the browser.
+- **How it works**: the model, its backtest and its assumptions.
+
+## Football: the 2026 College Football Playoff
 In 2026 the Beavers play in the new Pac-12, a Group of 6 league. One CFP spot goes to the
-highest-ranked G6 team in the committee's final ranking. Dam Odds simulates the rest of the
-season thousands of times, picks every league's title-game teams, and runs a committee model
-trained on every final CFP ranking from 2014 to 2025 to see who gets that spot.
+highest-ranked G6 team in the committee's final ranking. The football pages simulate the season,
+pick every league's title-game teams, and run a committee model trained on every final CFP
+ranking from 2014 to 2025 to see who gets that spot.
 
-**Live site:** https://bnichols024.github.io/dam-odds/
-
-## What's on it
-- **Odds**: OSU's CFP chances, the paths (win the Pac-12 or not), odds by final record, who takes
-  the spot instead, and the odds over the season.
-- **Game Day**: every game this week ranked by how much it moves OSU's odds, with live scores
-  and odds that update during games.
-- **The Race**: every G6 contender's title-game, conference and CFP odds, and the committee's
-  order if the season ended today.
-- **What-If**: force results (single games or whole seasons) and re-simulate in the browser.
-- **Pac-12**: standings, title-game odds, likely matchups, flex week.
-- **How it works**: the model, its backtest, and its assumptions.
+- **Odds**, **Game Day**, **The Race** (every G6 contender), **What-If**, **Pac-12**, **How it
+  works**.
 
 ## How it runs
-- `site/` is a static site (no build step). The simulator in `site/engine/` runs in a Web
-  Worker for what-ifs and live updates.
-- `pipeline/build.js` pulls ESPN's public data, fits ratings, runs the sims and writes
-  `site/data/`. GitHub Actions runs it on a schedule (`.github/workflows/refresh.yml`).
-- `pipeline/train.js` refits the committee model on past seasons (rarely needed).
+- `site/` is a static site (no build step). The simulators in `site/engine/` (football) and
+  `site/engine/mbb/` (basketball) run in a Web Worker for what-ifs and live updates.
+- `pipeline/build.js` and `pipeline/mbb/build.js` pull ESPN's public data, fit ratings, run the
+  sims and write `site/data/` and `site/data/mbb/`. GitHub Actions runs them on a schedule
+  (`.github/workflows/refresh.yml`, `refresh-mbb.yml`).
+- `pipeline/train.js` and `pipeline/mbb/train.js` refit the selection models on past seasons
+  (rarely needed).
 
 ```sh
-node pipeline/train.js    # committee model -> site/data/model.json
-node pipeline/build.js    # 2026 snapshot -> site/data/snapshot.json
+npm test
+node pipeline/mbb/train.js             # basketball model -> site/data/mbb/model.json
+SIMS=2000 node pipeline/mbb/build.js   # basketball snapshot -> site/data/mbb/snapshot.json
+node pipeline/train.js                 # football committee model -> site/data/model.json
+node pipeline/build.js                 # football snapshot -> site/data/snapshot.json
 python3 -m http.server 8799 --directory site
 ```
 
-Unofficial fan project. Not affiliated with Oregon State University, the Pac-12 or the CFP.
+Unofficial fan project. Not affiliated with Oregon State University, the Pac-12, the CFP or the
+NCAA.

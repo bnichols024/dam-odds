@@ -11,8 +11,9 @@ export const FCS = 'FCS';
  * @param {Record<string, number>} [opts.prior] prior mean per team (default 0)
  * @param {number} [opts.priorWeight] prior strength in games (default 1)
  * @param {number} [opts.marginCap] cap on margin of victory (default 28)
+ * @param {number} [opts.poolPrior] prior mean for the pooled non-member rating (default -20)
  */
-export function fitRatings(games, { isFbs, prior = {}, priorWeight = 1, marginCap = 28, iters = 400 } = {}) {
+export function fitRatings(games, { isFbs, prior = {}, priorWeight = 1, marginCap = 28, iters = 400, poolPrior = -20 } = {}) {
   const key = (id) => (isFbs(id) ? id : FCS);
   const rows = [];
   const teams = new Set();
@@ -28,7 +29,7 @@ export function fitRatings(games, { isFbs, prior = {}, priorWeight = 1, marginCa
   const r = {};
   const games_ = {};
   for (const t of teams) {
-    r[t] = t === FCS ? -20 : prior[t] ?? 0;
+    r[t] = t === FCS ? poolPrior : prior[t] ?? 0;
     games_[t] = 0;
   }
   const byTeam = {};
@@ -49,7 +50,7 @@ export function fitRatings(games, { isFbs, prior = {}, priorWeight = 1, marginCa
         if (row.h === t) s += row.m - row.n * hfa + r[row.a];
         else s += -row.m + row.n * hfa + r[row.h];
       }
-      const pm = t === FCS ? -20 : prior[t] ?? 0;
+      const pm = t === FCS ? poolPrior : prior[t] ?? 0;
       const w = t === FCS ? 1 : priorWeight;
       r[t] = (s + w * pm) / (byTeam[t].length + w);
     }

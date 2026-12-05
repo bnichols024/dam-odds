@@ -9,6 +9,7 @@ import { renderTeam } from './views/team.js';
 import { renderWhatIf } from './views/whatif.js';
 import { renderPac12 } from './views/pac12.js';
 import { renderModel } from './views/model.js';
+import { mbbApp, MBB_ROUTES, MBB_TEAM_ROUTE } from './mbb/app.js';
 
 const ROUTES = [
   { path: 'odds', label: 'Odds', icon: 'M4 18h3v-6H4v6Zm6.5 0h3V6h-3v12ZM17 18h3v-9h-3v9Z', render: renderHome },
@@ -244,6 +245,55 @@ class App {
 
 export const app = new App();
 
+// ---- sports ----
+const SPORTS = {
+  fb: {
+    key: 'fb',
+    label: 'Football',
+    prefix: '',
+    routes: ROUTES,
+    team: { path: 'team', render: renderTeam },
+    app,
+    sub: 'Oregon State’s road to the CFP',
+    foot: 'Unofficial fan project, not affiliated with Oregon State University, the Pac-12 or the CFP. Data: ESPN public scoreboards and rankings. Odds come from a simulation model and can be wrong.',
+  },
+  mbb: {
+    key: 'mbb',
+    label: 'Basketball',
+    prefix: 'mbb/',
+    routes: MBB_ROUTES,
+    team: MBB_TEAM_ROUTE,
+    app: mbbApp,
+    sub: 'Oregon State’s road to the NCAA tournament',
+    foot: 'Unofficial fan project, not affiliated with Oregon State University, the Pac-12 or the NCAA. Data: ESPN public scoreboards, standings and polls. Odds come from a simulation model and can be wrong.',
+  },
+};
+
+// A bare link opens basketball from November to early April, football otherwise.
+function defaultSport() {
+  const d = new Date();
+  const m = d.getMonth();
+  return m >= 10 || m <= 2 || (m === 3 && d.getDate() <= 10) ? 'mbb' : 'fb';
+}
+
+const loading = new Map();
+function loadSport(S) {
+  if (!loading.has(S.key)) {
+    const p = Promise.resolve(S.app.load()).then(() => {
+      S.app.on((what) => {
+        if (currentRoute().sport !== S) return;
+        if (what === 'live-checked') renderStatus();
+        else if (!document.querySelector('[data-busy="1"]')) render();
+        else renderStatus();
+      });
+      S.app.startLivePolling();
+    });
+    p.catch(() => loading.delete(S.key));
+    loading.set(S.key, p);
+  }
+  return loading.get(S.key);
+}
+
 // ---- shell ----
 function icon(path) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -258,13 +308,20 @@ function icon(path) {
 
 function currentRoute() {
   const hash = location.hash.replace(/^#\/?/, '');
-  const [path, ...params] = hash.split('/');
-  if (path === 'team') return { route: { path: 'team', render: renderTeam }, params };
-  const route = ROUTES.find((r) => r.path === path) || ROUTES[0];
-  return { route, params };
+  let parts = hash.split('/').filter(Boolean);
+  let key = 'fb';
+  if (parts[0] === 'mbb') {
+    key = 'mbb';
+    parts = parts.slice(1);
+  } else if (!parts.length) key = defaultSport();
+  const sport = SPORTS[key];
+  const [path, ...params] = parts;
+  if (path === 'team') return { sport, route: sport.team, params };
+  const route = sport.routes.find((r) => r.path === path) || sport.routes[0];
+  return { sport, route, params };
 }
 
-function buildShell() {
+function buildShell(S) {
   const root = document.getElementById('app');
   clear(root);
   const status = h('div', { class: 'live-status', id: 'live-status' });
@@ -291,22 +348,27 @@ function buildShell() {
     { class: 'top' },
     h(
       'a',
-      { class: 'brand', href: '#/odds' },
+      { class: 'brand', href: `#/${S.prefix}odds` },
       h('span', { class: 'brand-mark', 'aria-hidden': 'true' }, 'D'),
-      h('span', { class: 'brand-text' }, h('strong', null, 'Dam Odds'), h('span', { class: 'brand-sub' }, 'Oregon State’s road to the CFP'))
+      h('span', { class: 'brand-text' }, h('strong', null, 'Dam Odds'), h('span', { class: 'brand-sub' }, S.sub))
     ),
-    h('div', { class: 'top-right' }, status, h('a', { class: 'top-link', href: '#/model' }, 'How it works'), themeBtn)
+    h(
+      'nav',
+      { class: 'sport-switch', 'aria-label': 'Sport' },
+      Object.values(SPORTS).map((x) => h('a', { href: `#/${x.prefix}odds`, class: x === S ? 'on' : null, 'aria-current': x === S ? 'page' : null }, x.label))
+    ),
+    h('div', { class: 'top-right' }, status, h('a', { class: 'top-link', href: `#/${S.prefix}model` }, 'How it works'), themeBtn)
   );
   const nav = h(
     'nav',
     { class: 'nav', 'aria-label': 'Sections' },
-    ROUTES.map((r) => h('a', { href: `#/${r.path}`, 'data-path': r.path, class: r.secondary ? 'secondary' : null }, icon(r.icon), h('span', null, r.label)))
+    S.routes.map((r) => h('a', { href: `#/${S.prefix}${r.path}`, 'data-path': r.path, class: r.secondary ? 'secondary' : null }, icon(r.icon), h('span', null, r.label)))
   );
   const main = h('main', { id: 'view', tabindex: -1 });
   const foot = h(
     'footer',
     { class: 'foot' },
-    h('p', null, 'Unofficial fan project, not affiliated with Oregon State University, the Pac-12 or the CFP. Data: ESPN public scoreboards and rankings. Odds come from a simulation model and can be wrong.'),
+    h('p', null, S.foot),
     h('p', null, 'Team logos are trademarks of their schools, shown for identification.')
   );
   root.append(header, h('div', { class: 'body' }, nav, h('div', { class: 'content' }, main, foot)));
@@ -316,32 +378,53 @@ function renderStatus() {
   const el = document.getElementById('live-status');
   if (!el) return;
   clear(el);
-  const L = app.live;
+  const A = currentRoute().sport.app;
+  if (!A.snap) return;
+  const L = A.live;
   if (L.active) el.append(h('span', { class: 'pill live' }, h('span', { class: 'dot' }), 'Live'), h('span', { class: 'muted small' }, ` updated ${clockTime(L.checkedAt)}`));
   else if (L.changed) el.append(h('span', { class: 'pill' }, L.changed === 'scores' ? 'Updated with new scores' : 'Updated with new lines'), h('span', { class: 'muted small' }, ` ${clockTime(L.checkedAt)}`));
-  else el.append(h('span', { class: 'muted small' }, `Model run ${ago(app.snap.generatedAt)}`));
+  else el.append(h('span', { class: 'muted small' }, `Model run ${ago(A.snap.generatedAt)}`));
 }
 
 let lastPath = null;
-function render() {
-  const { route, params } = currentRoute();
+let shellSport = null;
+async function render() {
+  const { sport, route, params } = currentRoute();
+  if (shellSport !== sport.key) {
+    shellSport = sport.key;
+    lastPath = null;
+    buildShell(sport);
+  }
+  const A = sport.app;
+  if (!A.snap) {
+    const v = document.getElementById('view');
+    clear(v).append(h('p', { class: 'muted', style: { padding: '24px' } }, 'Loading the odds…'));
+    try {
+      await loadSport(sport);
+    } catch (err) {
+      clear(v).append(h('div', { class: 'card' }, h('h2', null, 'Couldn’t load the odds'), h('p', null, String(err.message || err))));
+      return;
+    }
+    if (currentRoute().sport !== sport) return;
+  }
+  const pathKey = `${sport.key}/${route.path}`;
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.path === route.path));
   const view = document.getElementById('view');
-  const y = route.path === lastPath ? window.scrollY : 0;
+  const y = pathKey === lastPath ? window.scrollY : 0;
   clear(view);
   try {
-    view.append(route.render(app, params));
+    view.append(route.render(A, params));
   } catch (err) {
     console.error(err);
     view.append(h('div', { class: 'card' }, h('h2', null, 'Something broke on this page'), h('pre', { class: 'small' }, String(err.stack || err))));
   }
-  if (route.path !== lastPath) {
+  if (pathKey !== lastPath) {
     window.scrollTo(0, 0);
     view.focus({ preventScroll: true });
   } else window.scrollTo(0, y);
-  lastPath = route.path;
+  lastPath = pathKey;
   renderStatus();
-  document.title = `${route.label ? `${route.label} · ` : ''}Dam Odds`;
+  document.title = `${route.label ? `${route.label} · ` : ''}Dam Odds${sport.key === 'mbb' ? ' basketball' : ''}`;
 }
 
 async function boot() {
@@ -351,21 +434,8 @@ async function boot() {
   } catch {
     /* ignore */
   }
-  buildShell();
-  try {
-    await app.load();
-  } catch (err) {
-    document.getElementById('view').append(h('div', { class: 'card' }, h('h2', null, 'Couldn’t load the odds'), h('p', null, String(err.message || err))));
-    return;
-  }
   window.addEventListener('hashchange', render);
-  app.on((what) => {
-    if (what === 'live-checked') renderStatus();
-    else if (!document.querySelector('[data-busy="1"]')) render();
-    else renderStatus();
-  });
   render();
-  app.startLivePolling();
 }
 
 boot();

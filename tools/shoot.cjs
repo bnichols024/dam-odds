@@ -46,17 +46,18 @@ async function shoot(page, file, chunked) {
       });
       page.on('pageerror', (e) => errors.push(e.message));
       for (const r of routes) {
-        if (scheme === 'light' && !process.env.ALL && !['odds', 'race'].includes(r)) continue;
+        if (scheme === 'light' && !process.env.ALL && !['odds', 'race', 'mbb/odds'].includes(r)) continue;
         await page.goto(`http://localhost:8799/#/${r}`);
         await page.waitForTimeout(1800);
-        const files = await shoot(page, `${out}/${c.name}-${scheme}-${r.replace('/', '_')}`, c.chunked);
+        const files = await shoot(page, `${out}/${c.name}-${scheme}-${r.replace(/\//g, '_')}`, c.chunked);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         report.push(`${files.join(' ')}${overflow > 0 ? ` HORIZONTAL OVERFLOW ${overflow}px` : ''}`);
       }
       if (scheme === 'dark') {
-        await page.goto('http://localhost:8799/#/whatif');
+        const mbb = routes.some((r) => r.startsWith('mbb/'));
+        await page.goto(`http://localhost:8799/#/${mbb ? 'mbb/' : ''}whatif`);
         await page.waitForTimeout(800);
-        await page.getByText('Beavers win out').click();
+        await page.getByText(mbb ? 'Beavers win every game left' : 'Beavers win out').click();
         await page.waitForTimeout(12000);
         const files = await shoot(page, `${out}/${c.name}-dark-whatif-winout`, c.chunked);
         report.push(files.join(' '));

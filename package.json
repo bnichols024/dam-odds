@@ -6,7 +6,7 @@
   "scripts": {
     "train": "node pipeline/train.js",
     "build": "node pipeline/build.js",
-    "test": "node --test pipeline/test",
+    "test": "node --test pipeline/test/*.test.js",
     "serve": "python3 -m http.server 8799 --directory site"
   }
 }

@@ -33,7 +33,7 @@ export function teamLink(app, id, { full = false, rank = true, size = 18 } = {})
   const label = full ? t.location || t.name : t.abbr;
   const inner = [logo(id, size, t.color), r ? h('span', { class: 'rank' }, String(r)) : null, h('span', { class: 'tname' }, label)];
   if (!id || id === 'FCS' || !app.snap.teams[id]) return h('span', { class: 'team' }, inner);
-  return h('a', { class: `team${id === app.focus ? ' focus' : ''}`, href: `#/team/${id}` }, inner);
+  return h('a', { class: `team${id === app.focus ? ' focus' : ''}`, href: app.teamHref ? app.teamHref(id) : `#/team/${id}` }, inner);
 }
 
 export function sideLabel(app, gameId, which, opts = {}) {

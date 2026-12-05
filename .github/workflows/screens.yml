@@ -3,6 +3,11 @@ name: Screenshots
 # Manual check of every page at phone and desktop sizes, light and dark.
 on:
   workflow_dispatch:
+    inputs:
+      routes:
+        description: 'Routes to shoot, space separated (blank = football defaults), e.g. "mbb/odds mbb/bubble"'
+        required: false
+        default: ''
 
 jobs:
   shoot:
@@ -22,7 +27,7 @@ jobs:
           python3 -m http.server 8799 --directory site >/dev/null 2>&1 &
           sleep 1
           mkdir -p shots
-          NODE_PATH=/tmp/pw/node_modules ALL=1 node tools/shoot.cjs shots
+          NODE_PATH=/tmp/pw/node_modules ALL=1 node tools/shoot.cjs shots ${{ inputs.routes }}
       - uses: actions/upload-artifact@v4
         with:
           name: screenshots

@@ -264,8 +264,10 @@ async function main() {
     const b = buildInput({ raw, fbs, confs, model, prior, asOfWeek: w });
     const c = prepare(b.input);
     const r = summarize(c, run(c, { n: N_REPLAY, seed: 99 + w }));
+    // a week with only title games (Week 14) has no regular games: date it by every game that week
     const wkGames = regular.filter((g) => g.week === w);
-    const date = wkGames.reduce((m, g) => (g.date > m ? g.date : m), '');
+    const wkAll = wkGames.length ? wkGames : raw.filter((g) => g.week === w && g.seasonType === 2);
+    const date = wkAll.reduce((m, g) => (g.date > m ? g.date : m), '');
     replay.push(historyEntry(r, { t: date, week: w, replay: true, label: `After Week ${w}` }));
     log(`replay week ${w}: OSU ${(r.focus.bid * 100).toFixed(2)}%`);
   }

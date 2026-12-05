@@ -1,0 +1,71 @@
+name: Refresh basketball odds and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # every morning after the last West Coast games are final (4:47 AM Pacific)
+    - cron: '47 12 * * *'
+    # midday line refresh and early games (11:47 AM Pacific)
+    - cron: '47 19 * * *'
+    # evenings: after East Coast games (7:47 PM Pacific) and late games (10:47 PM Pacific)
+    - cron: '47 3,6 * * *'
+    # weekend afternoons
+    - cron: '47 22 * * 0,6'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+# shared with the football workflow so the two bots never push at the same time
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests
+        run: npm test
+      - name: Build snapshot (ESPN -> ratings -> simulations)
+        env:
+          SIMS: '20000'
+          LEV_SIMS: '2500'
+          REPLAY_SIMS: '5000'
+          MAX_AGE_MS: '0'
+        run: node pipeline/mbb/build.js
+      - name: Commit data
+        run: |
+          git config user.name "dam-odds bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/mbb/snapshot.json site/data/mbb/history.json
+          if git diff --cached --quiet; then
+            echo "no data change"
+          else
+            git commit -m "Refresh basketball odds $(date -u +%Y-%m-%dT%H:%MZ)"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
