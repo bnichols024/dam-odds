@@ -159,11 +159,13 @@ export function renderHome(app) {
   grid.append(cardSub('Las Vegas matters', 'Odds by how far OSU goes in the Pac-12 tournament (March 9-13)', barList(trRows, { max: 1 })));
 
   // ---- every game left ----
+  // change from today's odds, in points; tiny moves read as ±0
+  const chg = (d) => (Math.abs(d) < 0.0005 ? '±0' : pts(d, { digits: 1 }));
   if (left.length) {
     grid.append(
       cardSub(
         'Every game left',
-        'Win chance, and tournament odds after a win or a loss',
+        `Win chance, and how one result changes today’s ${pct(f.make)} (each game on its own, not a running total)`,
         h(
           'ol',
           { class: 'schedule' },
@@ -177,7 +179,7 @@ export function renderHome(app) {
               { class: 'sched-row' },
               h('span', { class: 'ladder-date muted small' }, shortDate(g.date)),
               h('span', { class: 'ladder-who' }, h('span', { class: 'muted' }, g.neutral ? 'vs ' : home ? '' : '@ '), opp === 'FCS' ? h('span', null, o.location) : teamLink(app, opp, { full: true })),
-              h('span', { class: 'sched-right small' }, im.pWin != null ? h('span', null, `win ${pct(im.pWin)}`) : null, im.ifWin != null ? h('span', { class: 'muted' }, ` · W ${pct(im.ifWin)} / L ${pct(im.ifLose)}`) : null)
+              h('span', { class: 'sched-right small' }, im.pWin != null ? h('span', null, `win ${pct(im.pWin)}`) : null, im.ifWin != null ? h('span', { class: 'muted' }, ` · if W ${chg(im.ifWin - f.make)} / if L ${chg(im.ifLose - f.make)}`) : null)
             );
           })
         )
