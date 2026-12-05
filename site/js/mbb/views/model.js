@@ -15,6 +15,22 @@ const FEATURE_TEXT = {
   losses: 'Losses',
 };
 const FEATURES = ['rating', 'q1w', 'q12w', 'badL', 'wab', 'sos', 'ncsos', 'rnw', 'losses'];
+const VARIANT_TEXT = {
+  full: 'every feature',
+  sheet: 'the team-sheet set (rating, Quad 1 and Quad 1+2 wins, Quad 3-4 losses, WAB, non-conference SOS)',
+  lean: 'a lean set (rating, Quad 1 wins, Quad 3-4 losses, WAB)',
+  ratingWab: 'just the rating and WAB',
+  results: 'results only, without the rating',
+};
+
+// Which feature set won the leave-one-season-out test, and which of its features ended up unused.
+function variantNote(S) {
+  const unused = FEATURES.filter((f, k) => S.active?.[k] && Math.abs(S.weights[k]) <= 1e-6).map((f) => FEATURE_TEXT[f]);
+  const won = VARIANT_TEXT[S.variant] || 'one feature set';
+  return `Picked by leave-one-season-out testing among several feature sets; ${won} predicted held-out seasons best.${
+    unused.length ? ` Within it, ${unused.join(' and ')} got no weight of their own: WAB already accounts for them.` : ''
+  }`;
+}
 
 export function renderModel(app) {
   const M = app.snap.model;
@@ -35,7 +51,7 @@ export function renderModel(app) {
       h(
         'p',
         null,
-        'Each team has a power rating: points better than an average Division I team on a neutral floor, fit to every margin this season (capped at 25 so blowouts don’t dominate) with home court estimated from the data (about 3.5 points). Before many games are played, last season’s rating, pulled toward average, fills in. When a betting line is posted, the sim uses the line instead.'
+        `Each team has a power rating: points better than an average Division I team on a neutral floor, fit to every margin this season (capped at 25 so blowouts don’t dominate) with home court estimated from the data (about ${(app.input.params.hfa ?? 3.5).toFixed(1)} points). Before many games are played, last season’s rating, pulled toward average, fills in. When a betting line is posted, the sim uses the line instead.`
       ),
       h(
         'p',
@@ -51,7 +67,7 @@ export function renderModel(app) {
       h(
         'p',
         null,
-        'The committee model is a pairwise logistic fit on every at-large decision from 2019 and 2021-2026 (the NET era; there was no 2020 tournament). It learns how much each part of a résumé matters by comparing teams that got in with teams that didn’t. A little randomness on top stands in for committee judgment calls; its size was tuned so that, out of sample, 70% odds came true about 70% of the time.'
+        'The committee model is a pairwise logistic fit on every at-large decision from 2019 and 2021-2026 (the NET era; there was no 2020 tournament). It learns how much each part of a résumé matters by comparing teams that got in with teams that didn’t. A little randomness on top stands in for committee judgment calls; its size was tuned on held-out seasons so the odds are neither overconfident nor timid.'
       )
     )
   );
@@ -70,7 +86,7 @@ export function renderModel(app) {
       h(
         'p',
         { class: 'muted small' },
-        `Picked by leave-one-season-out testing among several feature sets. The simplest one won: rating, Quad 1 wins and WAB. Strength of schedule and bad losses mostly show up through WAB already.`
+        variantNote(S)
       )
     )
   );
