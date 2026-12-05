@@ -18,6 +18,7 @@ export function renderPac12(app) {
     return w + l ? w / (w + l) : 0;
   };
   teams.sort((a, b) => pctOf(b) - pctOf(a) || odds(b.id).cw - odds(a.id).cw);
+  const started = teams.some((t) => t.confRecord && t.confRecord !== '0-0');
 
   root.append(
     h(
@@ -37,7 +38,7 @@ export function renderPac12(app) {
   root.append(
     cardSub(
       'Standings and odds',
-      'Conference play hasn’t started yet, so seeds come almost entirely from the simulations',
+      started ? 'Sorted by conference record. Odds include every game left and the Las Vegas bracket' : 'Conference play hasn’t started yet, so seeds come almost entirely from the simulations',
       h(
         'div',
         { class: 'table-wrap' },
@@ -51,13 +52,13 @@ export function renderPac12(app) {
               'tr',
               null,
               h('th', null, 'Team'),
-              h('th', { class: 'num' }, 'Pac-12'),
+              h('th', { class: `num${started ? '' : ' hide-sm'}` }, 'Pac-12'),
               h('th', { class: 'num hide-sm' }, 'Overall'),
               h('th', { class: 'num hide-sm' }, 'Rating'),
-              h('th', { class: 'num' }, 'Proj. Pac-12'),
-              h('th', { class: 'num' }, 'Top-2 seed'),
-              h('th', { class: 'num' }, 'Win Vegas'),
-              h('th', { class: 'num' }, 'NCAA')
+              h('th', { class: 'num', title: 'Projected Pac-12 record' }, 'Proj.'),
+              h('th', { class: 'num', title: 'Chance of a top-2 seed (bye to the semifinals)' }, 'Top 2'),
+              h('th', { class: 'num', title: 'Chance to win the Pac-12 tournament' }, 'Vegas'),
+              h('th', { class: 'num', title: 'Chance to make the NCAA tournament' }, 'NCAA')
             )
           ),
           h(
@@ -70,7 +71,7 @@ export function renderPac12(app) {
                 'tr',
                 { class: t.id === F ? 'focus-row' : null },
                 h('td', null, teamLink(app, t.id, { full: true })),
-                h('td', { class: 'num' }, t.confRecord),
+                h('td', { class: `num${started ? '' : ' hide-sm'}` }, t.confRecord),
                 h('td', { class: 'num hide-sm' }, t.record),
                 h('td', { class: 'num hide-sm' }, `#${t.ratingRank}`),
                 h('td', { class: 'num' }, `${Math.round(o.cw)}-${Math.round(o.cl)}`),
@@ -90,11 +91,11 @@ export function renderPac12(app) {
 
   // ---- seed heat table ----
   if (C) {
-    const heat = (p) => h('td', { class: 'num heat', style: { '--heat': Math.min(1, p * 1.6).toFixed(3) }, title: pct(p) }, p >= 0.005 ? pct(p, { digits: 0 }) : '');
+    const heat = (p) => h('td', { class: 'num heat', style: { '--heat': Math.min(1, p * 1.6).toFixed(3) }, title: pct(p) }, p >= 0.005 ? String(Math.round(p * 100)) : '');
     grid.append(
       cardSub(
         'Seed odds for Las Vegas',
-        'Chance of each seed (1 and 2 skip to the semifinals, 3 and 4 to the quarterfinals)',
+        'Percent chance of each seed (1 and 2 skip to the semifinals, 3 and 4 to the quarterfinals)',
         h(
           'div',
           { class: 'table-wrap' },

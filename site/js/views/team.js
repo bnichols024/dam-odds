@@ -15,7 +15,7 @@ export function renderTeam(app, params) {
   const id = params[0];
   const t = app.T(id);
   const F = app.focus;
-  const root = h('div', { class: 'view team' });
+  const root = h('div', { class: 'view team-view' });
   if (!app.snap.teams[id]) {
     root.append(notice('Team not found.'));
     return root;

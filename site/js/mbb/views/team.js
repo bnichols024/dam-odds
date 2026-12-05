@@ -7,7 +7,7 @@ export function renderTeam(app, params = []) {
   const id = params[0];
   const t = app.T(id);
   const o = app.sum.teams[id];
-  const root = h('div', { class: 'view team' });
+  const root = h('div', { class: 'view team-view' });
   if (!o) {
     root.append(h('section', { class: 'card' }, h('h1', null, 'Team not found'), h('a', { class: 'more', href: '#/mbb/odds' }, 'Back to the odds')));
     return root;

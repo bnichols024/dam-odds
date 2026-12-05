@@ -66,7 +66,7 @@ export function renderBubble(app, params = []) {
               return h(
                 'tr',
                 { class: id === F ? 'focus-row' : null },
-                h('td', null, teamLink(app, id, { full: true }), h('span', { class: 'muted small' }, ` ${app.confName(t.conf)}`)),
+                h('td', null, teamLink(app, id, { full: true }), h('span', { class: 'muted small cell-sub' }, app.confName(t.conf))),
                 h('td', { class: 'num strong' }, pct(o.make)),
                 h('td', { class: 'num hide-sm' }, pct(o.auto)),
                 h('td', { class: 'num hide-sm' }, pct(o.lastIn)),
